@@ -28,7 +28,7 @@ def urc_model(params):
     N = U0 + R0 + C0  #people with SUDs who are unconnected
     #initial conditions
 
-    times = np.arange(0,1200,1) #time in days
+    times = np.arange(0,5000,1) #time in days
     sol = odeint(derive, y0=[U0,R0,C0], t=times, args=(omega, v, eta, z1, z2, a))
 
     U=sol.T[0]
@@ -39,7 +39,7 @@ def urc_model(params):
     #print(U)
 
     for i in range(len(C)):
-        if C[i].round() >= N*0.8:
+        if C[i].round() >= N*0.6:
             #print(type(i))
             #print(i)
             return i
