@@ -28,7 +28,7 @@ def urc_model(params):
     N = U0 + R0 + C0  #people with SUDs who are unconnected
     #initial conditions
 
-    times = np.arange(0,5000,1) #time in days
+    times = np.arange(0,6000,1) #time in days
     sol = odeint(derive, y0=[U0,R0,C0], t=times, args=(omega, v, eta, z1, z2, a))
 
     U=sol.T[0]
@@ -45,7 +45,7 @@ def urc_model(params):
             return i
     else:
         print("C never reaches the threshold within the time frame.")
-        return 5000
+        return 6000
 
 
 #print(urc_model([omega, v, eta, z1, z2, a]))
@@ -60,7 +60,7 @@ problem = {
 }
 
 #Sample input space
-param_values = SALib.sample.sobol.sample(problem, (2*32768), calc_second_order=False)
+param_values = SALib.sample.sobol.sample(problem, 65536, calc_second_order=False)
 
 #Evaluate model
 Y = np.array([urc_model(params) for params in param_values])
@@ -73,7 +73,7 @@ for item in Y:
         
 #print(Y.mean())
 
-Si = sobol.analyze(problem, Y, calc_second_order=False, num_resamples = 500, conf_level = 0.99, print_to_console=True)  # Analyze the first output (U)
+Si = sobol.analyze(problem, Y, calc_second_order=False, num_resamples = 100, conf_level = 0.95, print_to_console=True)  # Analyze the first output (U)
 
 
 # 5. Prepare data for plotting
