@@ -1,0 +1,204 @@
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy import stats
+from scipy.integrate import odeint
+import pandas as pd
+from scipy import stats
+
+def func_o(omega, z1):
+    return omega + z1;
+def func_v(v, z2):
+    return v + z2;
+
+#returns the number of days for U <= 20% of U0
+def U_threshold_time(params):
+    omega, v, eta, z1, z2, a, N, C0 = params
+    R0 = 0
+    U0 = N - C0
+
+    times = np.arange(0,5000,1) #time in months
+    sol = odeint(derive, y0=[U0,R0,C0], t=times, args=(eta, v,omega, z1, z2, a))
+
+    U=sol.T[0]
+    R=sol.T[1]
+    C=sol.T[2]
+
+    for i in range(len(U)):
+        if U[i].round() <= U0*0.2:
+            return i
+    else:
+        print("U never reaches the threshold within the time frame.")
+        return 5000
+
+#returns the number of days for C >= 60% of N 
+def C_threshold_time_60(params):
+    omega, v, eta, z1, z2, a, N, C0 = params
+    #initial conditions
+    R0 = 0
+    U0 = N - C0
+
+    times = np.arange(0,1000,1) #time in months
+    sol = odeint(derive, y0=[U0,R0,C0], t=times, args=(eta, v,omega, z1, z2, a))
+
+    U=sol.T[0]
+    R=sol.T[1]
+    C=sol.T[2]
+
+    for i in range(len(C)):
+        if C[i].round() >= N*0.6:
+            return i
+
+# returns the number of days for C >= 80% of N
+def C_threshold_time_80(params):
+    omega, v, eta, z1, z2, a, N, C0 = params
+    #initial conditions
+    R0 = 0
+    U0 = N - C0
+
+    times = np.arange(0,1000,1) #time in months
+    sol = odeint(derive, y0=[U0,R0,C0], t=times, args=(eta, v,omega, z1, z2, a))
+
+    C=sol.T[2]
+
+    for i in range(len(C)):
+        if C[i].round() >= N*0.8:
+            return i
+
+def derive(I, t, eta,  v, omega, z1, z2, a):
+    U = I[0]
+    R = I[1]
+    C = I[2]
+    return [
+        (-(func_o(omega, z1) + eta)*U), #U
+        (eta*U - func_v(v, z2)*R + a*C), #R
+        ((func_v(v, z2))*R + (func_o(omega, z1))*U - a*C), #C
+    ]
+
+def confidence_interval(values):
+    mean = np.mean(values)
+    print("Mean:", mean)
+    se = stats.sem(values)
+    confidence = 0.95
+    n = len(values)
+    dof = n - 1
+    confidence_interval = stats.t.interval(confidence, dof, mean, se)
+    print("Confidence interval:" + str(confidence_interval[0]) + " to " + str(confidence_interval[1]))
+#parameter list
+
+omega = 0.0079 #self referrals
+v = 0.0157 #rate of connection
+eta = 3*v
+z1 = 0.1 #additional self referrals from social media new
+z2 = 0.1 #additional self referrals from social media preexisting
+a = 0.0009 #rate of service stopping
+
+# total pop in country
+
+N = 2975000 #people with SUDs who are unconnected
+#initial conditions
+C0 = 562000
+R0 = 0
+U0 = N - C0
+times = np.arange(0,150,1) #time in months
+sol = odeint(derive, y0=[U0,R0,C0], t=times, args=(eta, v,omega, z1, z2, a))
+
+
+#Print graph of U, R, and C over time
+'''
+U=sol.T[0]
+R=sol.T[1]
+C=sol.T[2]
+
+plt.plot(times, U, label='Unaware ')
+plt.plot(times, R, label='Referred')
+plt.plot(times, C, label='Connected')
+
+plt.xlabel('Time (Months)')
+plt.ylabel('Population')
+plt.title('SUD population in NWDS')
+plt.legend()
+plt.show()'''
+
+#Threshold times for U and C
+
+print("Threshold time for U:", U_threshold_time((omega, v, eta, z1, z2, a, N, C0)))
+print("Threshold time for C (60%):", C_threshold_time_60((omega, v, eta, z1, z2, a, N, C0)))
+print("Threshold time for C (80%):", C_threshold_time_80((omega, v, eta, z1, z2, a, N, C0)))
+
+#For compartment comparison
+'''
+sol = odeint(derive, y0=[U0,R0,C0], t=times, args=(eta, v,omega, 0, 0, a))
+plt.plot(times, sol.T[2], label='Connected (z1 = 0, z2 = 0)')
+
+
+sol = odeint(derive, y0=[U0,R0,C0], t=times, args=(eta, v,omega,0.1, 0, a))
+plt.plot(times, sol.T[2], label='Connected (z1 = 0.1, z2 = 0)')
+
+
+sol = odeint(derive, y0=[U0,R0,C0], t=times, args=(eta, v,omega, 0, 0.1, a))
+plt.plot(times, sol.T[2], label='Connected (z1 = 0, z2 = 0.1)')
+
+sol = odeint(derive, y0=[U0,R0,C0], t=times, args=(eta, v,omega, 0.1, 0.1, a))
+plt.plot(times, sol.T[2], label='Connected (z1 = 0.1, z2 = 0.1)')
+
+plt.xlabel('Time (Months)')
+plt.ylabel('Population')
+plt.title('SUD population in NWDS')
+plt.legend()
+plt.show()'''
+# show table of results in the terminal
+'''
+df = pd.DataFrame({'Time': times, 'Unaware': U, 'Referred': R, 'Connected': C})
+df = df.round(0).astype(int)
+print(df)'''
+
+# show only every 10th timepoint in the table for readability
+'''
+summary_df = df[df['Time'] % 10 == 0].reset_index(drop=True)
+fig, ax = plt.subplots(figsize=(10, 4))
+ax.axis('off')
+table = ax.table(
+    cellText=summary_df.values,
+    colLabels=summary_df.columns,
+    loc='center',
+    cellLoc='center',
+    colLoc='center',
+)
+table.auto_set_font_size(False)
+table.set_fontsize(10)
+table.scale(1, 1.4)
+#ax.set_title(f'Raw data (every 10th day)', pad=20)
+fig.tight_layout()
+plt.show()
+'''
+
+#local sensitivity analysis
+#keep parameters constant except for one parameter, and vary that parameter to see how the output changes
+#range_eta = np.arange(v*0.95, v*1.05, 0.0001)
+#range for target parameter(5% aronund each fixed vale (exeta = 2v))
+#run for n simulations and keep track of the output for each simulation
+U_values = []
+C_60_values = []
+C_80_values = []
+#eta = np.arange(v*0.90, v*1.10, 0.0001)
+'''
+for i in eta:
+    #print(i)
+    values.append(U_threshold_time((omega, v, i, z1, z2, a, N, C0)))
+'''
+for i in range(5000):
+    range_eta = np.random.uniform(eta*0.90, eta*1.10)
+    range_z1 = np.random.uniform(z1*0.90, z1*1.10)
+    range_z2 = np.random.uniform(z2*0.90, z2*1.10)
+    #print(range_z1, range_z2, range_eta)
+    #print(C_threshold_time_80((omega, v, range_eta, range_z1, range_z2, a, N, C0)))
+    U_values.append(U_threshold_time((omega, v, range_eta, range_z1, range_z2, a, N, C0)))
+    C_60_values.append(C_threshold_time_60((omega, v, range_eta, range_z1, range_z2, a, N, C0)))
+    C_80_values.append(C_threshold_time_80((omega, v, range_eta, range_z1, range_z2, a, N, C0)))
+
+print("U threshold confidence interval:" )
+confidence_interval(U_values)
+print("C threshold (60%) confidence interval:" )
+confidence_interval(C_60_values)
+print("C threshold (80%) confidence interval:" )
+confidence_interval(C_80_values)
