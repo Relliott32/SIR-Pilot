@@ -105,7 +105,7 @@ for item in prcc_boot:
 print("\nP values")
 for i in range(problem['num_vars']):
     result = scipy.stats.ttest_1samp(array,ot.CorrelationAnalysis(input_sample, output_sample).computePRCC()[i])
-    print(problem['names'][i] + 'p value:' + str(result[1]))
+    print(problem['names'][i] + ' p value:' + str(result[1]))
 
 #Calculate OLS effect size for proportions (omega, v, eta, z1, z2, and a)
 OLS_results = []
