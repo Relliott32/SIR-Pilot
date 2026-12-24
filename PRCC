@@ -1,0 +1,155 @@
+import numpy as np
+from numpy.random import gamma
+from scipy.integrate import odeint
+from SALib.sample import sobol
+from SALib.analyze import sobol
+import matplotlib.pyplot as plt
+import SALib
+import pandas as pd
+import time 
+import openturns as ot
+import openturns.viewer as otv
+import scipy
+import statsmodels.api as sm
+
+start_time = time.time()
+def func_o(omega, z1):
+    return omega + z1;
+
+def func_v(v, z2):
+    return v + z2;
+
+def derive(I, t, omega, v, eta, z1, z2, a):
+    U = I[0]
+    R = I[1]
+    C = I[2]
+    return [
+        (-(func_o(omega, z1) + eta)*U), #U
+        (eta*U - func_v(v, z2)*R + a*C), #R
+        ((func_v(v, z2))*R + (func_o(omega, z1))*U - a*C), #C
+    ]
+
+def urc_model(params):
+    omega, v, eta, z1, z2, a, C0, U0 = params
+    R0 = 0
+    N = U0 + R0 + C0  #people with SUDs who are unconnected
+    #initial conditions
+
+    times = np.arange(0,50,1) #time in months
+    sol = odeint(derive, y0=[U0,R0,C0], t=times, args=(omega, v, eta, z1, z2, a))
+
+    U=sol.T[0]
+    R=sol.T[1]
+    C=sol.T[2]
+
+    return R[-1]  # Return the final value of U after the simulation
+
+#Parameter values
+omega = 0.0079 #self referrals
+v = 0.0157 #rate of connection
+eta = v
+z1 = 0.1 #additional self referrals from social media new
+z2 = 0.1 #additional self referrals from social media preexisting
+a = 0.0009 #rate of service stopping
+N = 2975000 #people with SUDs who are unconnected
+#initial conditions
+C0 = 562000
+U0 = N - C0
+
+bootstrap_size = 100 #number of bootstrap resamples
+critical_value = 0.95 #percentage for confidence interval (0.95 confidence interval)
+
+#Define problem
+problem = {
+    'num_vars': 8,
+    'names': ['omega', 'v', 'eta', 'z1', 'z2', 'a', 'C0','U0'],
+    'bounds': [[0, 0.1079], [0, 0.1157], [0, 0.1157], [0, 0.1], [0, 0.1], [0, 0.1009], [320700, 803300], [2171700, 2654300]]
+}
+
+#Generate Sobol samples for model inputs
+param_values = SALib.sample.sobol.sample(problem, 1024, calc_second_order=False)
+
+#Convert input sample and model output to OpenTURNS samples
+input_sample = ot.Sample(param_values.tolist())
+output_sample = ot.Sample()
+
+#populate output sample with model evaluations
+for params in param_values:
+    output_sample.add([urc_model(params)])
+
+
+#Calculate confidence interval for prcc index
+#resample input data
+prcc_boot = ot.Sample(bootstrap_size, len(input_sample[0]))
+for i in range(bootstrap_size):
+    selection = ot.BootstrapExperiment.GenerateSelection(input_sample.getSize(), output_sample.getSize())
+    X_boot = input_sample[selection]
+    Y_boot = output_sample[selection]
+    prcc_boot[i,:] = ot.CorrelationAnalysis(X_boot, Y_boot).computePRCC()
+
+#Calculate and return confidence intervals for each parameter
+prcc_lb = prcc_boot.computeQuantilePerComponent((1-critical_value)/2.0)
+prcc_ub = prcc_boot.computeQuantilePerComponent(1.0 - (1-critical_value)/2.0)
+
+confidence_interval = []
+for index in range(len(prcc_lb)):
+    confidence_interval.append([prcc_lb[index], prcc_ub[index]])
+
+for index in range(problem['num_vars']):
+    print(problem['names'][index] + ' PRCC index: ' + str(confidence_interval[index]))
+
+#Calculate and print p-value for CI
+array = []
+for item in prcc_boot:
+    array.append(item[0])
+print("\nP values")
+for i in range(problem['num_vars']):
+    result = scipy.stats.ttest_1samp(array,ot.CorrelationAnalysis(input_sample, output_sample).computePRCC()[i])
+    print(problem['names'][i] + 'p value:' + str(result[1]))
+
+#Calculate OLS effect size for proportions (omega, v, eta, z1, z2, and a)
+OLS_results = []
+print("\nEffect Size")
+for num in range(0, len(problem['names']) - 2):
+    data = {}
+    param_values = [omega, v, eta, z1, z2, a, C0, U0]
+    input = np.arange(0,1,0.01) 
+    output = []
+
+    #Populate data with output values
+    for i in input:
+        param_values[num] = i
+        data[i] = urc_model(param_values)
+        output.append(data[i])
+
+    #Generate effect size for each proportion parameter
+    input = input.reshape(-1, 1)
+    output = np.array(output)
+    input = sm.add_constant(input)
+    model = sm.OLS(output,input)
+    OLS_results.append(problem['names'][num] + ' effect size: ' + str(model.fit().conf_int(alpha=(1-critical_value))[1]))
+  
+#Calculate OLS for initial states (C0 and U0)
+for num in range(6,8):
+    data = {}
+    param_values = [omega, v, eta, z1, z2, a, C0, U0]
+    input = np.arange(0,1000000,100)
+    output = []
+
+    #Populate data with output values
+    for i in input:
+        param_values[num] = i
+        data[i] = urc_model(param_values)
+        output.append(data[i])
+
+    #Generate effect size for each state parameter
+    input = input.reshape(-1, 1)
+    output = np.array(output)
+    input = sm.add_constant(input)
+    model = sm.OLS(output,input)
+    OLS_results.append(problem['names'][num] + ' effect size: ' + str(model.fit().conf_int(alpha=(1-critical_value))[1]))
+
+#Print effect size
+for item in OLS_results:
+    print(item)
+    
