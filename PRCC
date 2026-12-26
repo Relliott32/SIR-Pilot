@@ -6,7 +6,6 @@ import openturns as ot
 import scipy
 import statsmodels.api as sm
 
-start_time = time.time()
 def func_o(omega, z1):
     return omega + z1;
 
@@ -27,7 +26,6 @@ def urc_model(params):
     omega, v, eta, z1, z2, a, C0, U0 = params
     R0 = 0
     N = U0 + R0 + C0  #people with SUDs who are unconnected
-    #initial conditions
 
     times = np.arange(0,50,1) #time in months
     sol = odeint(derive, y0=[U0,R0,C0], t=times, args=(omega, v, eta, z1, z2, a))
@@ -36,7 +34,7 @@ def urc_model(params):
     R=sol.T[1]
     C=sol.T[2]
 
-    return R[-1]  # Return the final value of U after the simulation
+    return R[-1]  # Return the final value of specified compartment
 
 #Parameter values
 omega = 0.0079 #self referrals
@@ -45,7 +43,7 @@ eta = v
 z1 = 0.1 #additional self referrals from social media new
 z2 = 0.1 #additional self referrals from social media preexisting
 a = 0.0009 #rate of service stopping
-N = 2975000 #people with SUDs who are unconnected
+N = 2975000 #people with SUDs 
 #initial conditions
 C0 = 562000
 U0 = N - C0
