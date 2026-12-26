@@ -1,14 +1,8 @@
 import numpy as np
-from numpy.random import gamma
 from scipy.integrate import odeint
 from SALib.sample import sobol
-from SALib.analyze import sobol
-import matplotlib.pyplot as plt
 import SALib
-import pandas as pd
-import time 
 import openturns as ot
-import openturns.viewer as otv
 import scipy
 import statsmodels.api as sm
 
