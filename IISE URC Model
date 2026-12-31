@@ -71,7 +71,6 @@ def C_threshold_time_80(params):
         if C[i].round() >= N*0.8:
             return i
 
-
 #parameter list
 omega = 0.0079 #self referrals
 v = 0.0157 #rate of connection
